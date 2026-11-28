@@ -14,6 +14,11 @@ import {
 
 import { ScreenContainer } from "@/components/screen-container";
 import { useColors } from "@/hooks/use-colors";
+import {
+  disableSpeakerRouting,
+  enableSpeakerRouting,
+  getAudioRoutingStatus,
+} from "@/lib/audio-routing";
 
 const STORAGE_KEY = "sonido_tipy_preferences";
 
@@ -40,6 +45,8 @@ export default function HomeScreen() {
   const [preferences, setPreferences] = useState<Preferences>(DEFAULT_PREFERENCES);
   const [isReady, setIsReady] = useState(false);
   const [settingsMessage, setSettingsMessage] = useState("");
+  const [isRouting, setIsRouting] = useState(false);
+  const [audioStatus, setAudioStatus] = useState("Comprobando salida de audio…");
 
   useEffect(() => {
     let mounted = true;
@@ -72,23 +79,43 @@ export default function HomeScreen() {
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(preferences)).catch(() => undefined);
   }, [isReady, preferences]);
 
+  useEffect(() => {
+    getAudioRoutingStatus().then((status) => {
+      if (!status) {
+        setAudioStatus("Enrutamiento nativo no disponible");
+        return;
+      }
+      setAudioStatus(status.bluetoothConnected ? "Bluetooth detectado" : "Bluetooth no conectado");
+    });
+  }, []);
+
   const selectedCount = preferences.preferredApps.length;
   const separationLabel = preferences.separationEnabled ? "Preparada" : "Desactivada";
   const separationDescription = preferences.separationEnabled
-    ? "La preferencia quedó activada para las próximas pruebas."
-    : "La preferencia está desactivada y no se solicita una ruta de audio.";
+    ? "Android está intentando mantener la voz de comunicación en el altavoz."
+    : "La ruta de comunicación usa la selección normal de Android.";
 
   const selectedNames = useMemo(
     () => INITIAL_APPS.filter((app) => preferences.preferredApps.includes(app.id)).map((app) => app.name),
     [preferences.preferredApps],
   );
 
-  const toggleSeparation = () => {
-    setPreferences((current) => ({
-      ...current,
-      separationEnabled: !current.separationEnabled,
-    }));
+  const toggleSeparation = async () => {
+    if (isRouting) return;
+    setIsRouting(true);
     setSettingsMessage("");
+    const result = preferences.separationEnabled
+      ? await disableSpeakerRouting()
+      : await enableSpeakerRouting();
+    setIsRouting(false);
+    setSettingsMessage(result.message);
+    if (result.ok) {
+      setPreferences((current) => ({
+        ...current,
+        separationEnabled: !current.separationEnabled,
+      }));
+      setAudioStatus(result.currentDevice ?? "Ruta de comunicación restablecida");
+    }
   };
 
   const toggleApp = (id: string) => {
@@ -168,22 +195,22 @@ export default function HomeScreen() {
             accessibilityRole="switch"
             accessibilityState={{ checked: preferences.separationEnabled }}
             accessibilityLabel={preferences.separationEnabled ? "Desactivar separación de audio" : "Activar separación de audio"}
-            accessibilityHint="Guarda la preferencia local para las pruebas de enrutamiento nativo"
+            accessibilityHint={isRouting ? "Esperando respuesta de Android" : "Cambia la salida de comunicación entre el altavoz y la ruta normal"}
             style={({ pressed }) => [styles.mainButton, preferences.separationEnabled && styles.mainButtonOn, pressed && styles.pressed]}
           >
             <View style={[styles.switchTrack, preferences.separationEnabled && styles.switchTrackOn]}>
               <View style={[styles.switchThumb, preferences.separationEnabled && styles.switchThumbOn]} />
             </View>
             <Text style={styles.mainButtonText}>
-              {preferences.separationEnabled ? "Desactivar separación" : "Activar separación"}
+              {isRouting ? "Aplicando configuración…" : preferences.separationEnabled ? "Desactivar separación" : "Activar separación"}
             </Text>
           </Pressable>
-          <Text style={styles.hintText}>En esta etapa se guarda la configuración; el control nativo se añadirá después.</Text>
+          <Text style={styles.hintText}>Se controla el canal de comunicación de Android. El resultado depende del HONOR X7d y de MagicOS.</Text>
         </View>
 
         <View style={styles.statusRow}>
-          <StatusCard label="Bluetooth" value="Pendiente" detail="Lectura nativa en etapa 2" color={colors.warning} />
-          <StatusCard label="Salida" value="Sistema" detail="Se configura en Android" color={colors.tint} />
+          <StatusCard label="Bluetooth" value={audioStatus} detail="Estado leído desde Android" color={colors.warning} />
+          <StatusCard label="Salida" value={preferences.separationEnabled ? "Altavoz" : "Sistema"} detail="Canal de comunicación" color={colors.tint} />
         </View>
 
         <View style={styles.sectionHeader}>

@@ -59,7 +59,11 @@ const publicRuntime = {
   apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? "",
 };
 
-const config: ExpoConfig & { logoUrl: string; newArchEnabled?: boolean } = {
+const config: ExpoConfig & {
+  logoUrl: string;
+  newArchEnabled?: boolean;
+  autolinking?: { nativeModulesDir?: string };
+} = {
   name: env.appName,
   slug: env.appSlug,
   logoUrl: "https://files.manuscdn.com/user_upload_by_module/session_file/310519664057382524/rEoTYIJOOwHyHTsU.png",
@@ -152,6 +156,9 @@ const config: ExpoConfig & { logoUrl: string; newArchEnabled?: boolean } = {
   experiments: {
     typedRoutes: true,
     reactCompiler: true,
+  },
+  autolinking: {
+    nativeModulesDir: "../modules",
   },
 };
 

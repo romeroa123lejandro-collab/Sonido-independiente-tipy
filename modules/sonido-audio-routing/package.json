@@ -1,0 +1,11 @@
+{
+  "name": "sonido-audio-routing",
+  "version": "1.0.0",
+  "private": true,
+  "main": "src/index.ts",
+  "expo": {
+    "autolinking": {
+      "platforms": ["android"]
+    }
+  }
+}

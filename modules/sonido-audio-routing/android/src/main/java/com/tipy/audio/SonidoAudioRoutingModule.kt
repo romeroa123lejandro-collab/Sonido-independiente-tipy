@@ -1,0 +1,158 @@
+package com.tipy.audio
+
+import android.content.Context
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Build
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+
+class SonidoAudioRoutingModule : Module() {
+  private val audioManager: AudioManager
+    get() = appContext.reactContext?.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+  override fun definition() = ModuleDefinition {
+    Name("SonidoAudioRouting")
+
+    AsyncFunction("enableSpeakerRouting") {
+      enableSpeakerRouting()
+    }
+
+    AsyncFunction("disableSpeakerRouting") {
+      disableSpeakerRouting()
+    }
+
+    AsyncFunction("getStatus") {
+      getStatus()
+    }
+  }
+
+  private fun enableSpeakerRouting(): Map<String, Any?> {
+    val apiLevel = Build.VERSION.SDK_INT
+    if (apiLevel >= Build.VERSION_CODES.S) {
+      val speaker = audioManager.availableCommunicationDevices.firstOrNull {
+        it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+      }
+      if (speaker == null) {
+        return result(false, "No encontré el altavoz del teléfono entre las salidas de comunicación.", apiLevel)
+      }
+      val accepted = audioManager.setCommunicationDevice(speaker)
+      val current = audioManager.communicationDevice
+      val confirmed = current?.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+      return result(
+        accepted && confirmed,
+        if (accepted && confirmed) {
+          "Voz de comunicación enviada al altavoz del teléfono. El multimedia conserva su ruta del sistema."
+        } else if (accepted) {
+          "Android aceptó la solicitud, pero todavía no confirmó el altavoz."
+        } else {
+          "Android rechazó el cambio de salida de comunicación."
+        },
+        apiLevel,
+        current
+      )
+    }
+
+    @Suppress("DEPRECATION")
+    audioManager.isSpeakerphoneOn = true
+    @Suppress("DEPRECATION")
+    val confirmed = audioManager.isSpeakerphoneOn
+    return result(
+      confirmed,
+      if (confirmed) {
+        "Altavoz de comunicación activado mediante compatibilidad Android antigua."
+      } else {
+        "Android no confirmó la activación del altavoz."
+      },
+      apiLevel
+    )
+  }
+
+  private fun disableSpeakerRouting(): Map<String, Any?> {
+    val apiLevel = Build.VERSION.SDK_INT
+    if (apiLevel >= Build.VERSION_CODES.S) {
+      audioManager.clearCommunicationDevice()
+      val current = audioManager.communicationDevice
+      return result(
+        true,
+        "Se limpió la ruta fija de comunicación y Android vuelve a elegir la salida normal.",
+        apiLevel,
+        current
+      )
+    }
+
+    @Suppress("DEPRECATION")
+    audioManager.isSpeakerphoneOn = false
+    @Suppress("DEPRECATION")
+    val confirmed = !audioManager.isSpeakerphoneOn
+    return result(
+      confirmed,
+      if (confirmed) "Se restableció la salida de comunicación." else "Android no confirmó el restablecimiento.",
+      apiLevel
+    )
+  }
+
+  private fun getStatus(): Map<String, Any?> {
+    val apiLevel = Build.VERSION.SDK_INT
+    if (apiLevel < Build.VERSION_CODES.S) {
+      @Suppress("DEPRECATION")
+      val speakerOn = audioManager.isSpeakerphoneOn
+      return mapOf(
+        "supported" to true,
+        "apiLevel" to apiLevel,
+        "bluetoothConnected" to hasBluetoothOutput(audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)),
+        "currentDevice" to if (speakerOn) "Altavoz del teléfono" else null,
+        "availableDevices" to emptyList<String>(),
+        "message" to "Android antiguo: se usa el modo de compatibilidad del altavoz."
+      )
+    }
+
+    val available = audioManager.availableCommunicationDevices
+    val current = audioManager.communicationDevice
+    return mapOf(
+      "supported" to true,
+      "apiLevel" to apiLevel,
+      "bluetoothConnected" to hasBluetoothOutput(audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)),
+      "currentDevice" to current?.let { deviceLabel(it) },
+      "availableDevices" to available.map { deviceLabel(it) },
+      "message" to "Android permite seleccionar una salida para audio de comunicación."
+    )
+  }
+
+  private fun result(
+    ok: Boolean,
+    message: String,
+    apiLevel: Int,
+    current: AudioDeviceInfo? = if (apiLevel >= Build.VERSION_CODES.S) audioManager.communicationDevice else null
+  ): Map<String, Any?> {
+    return mapOf(
+      "ok" to ok,
+      "message" to message,
+      "apiLevel" to apiLevel,
+      "currentDevice" to current?.let { deviceLabel(it) }
+    )
+  }
+
+  private fun hasBluetoothOutput(devices: Array<AudioDeviceInfo>): Boolean {
+    return devices.any {
+      it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+        it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+        it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+        it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER
+    }
+  }
+
+  private fun deviceLabel(device: AudioDeviceInfo): String {
+    val name = device.productName?.toString()?.trim().orEmpty()
+    val type = when (device.type) {
+      AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Altavoz del teléfono"
+      AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "Auricular del teléfono"
+      AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth multimedia"
+      AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "Bluetooth comunicación"
+      AudioDeviceInfo.TYPE_BLE_HEADSET -> "Auricular Bluetooth LE"
+      AudioDeviceInfo.TYPE_BLE_SPEAKER -> "Altavoz Bluetooth LE"
+      else -> "Dispositivo de audio"
+    }
+    return if (name.isNotEmpty() && name != type) "$type: $name" else type
+  }
+}
