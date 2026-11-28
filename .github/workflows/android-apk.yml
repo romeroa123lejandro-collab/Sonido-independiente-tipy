@@ -14,7 +14,7 @@ env:
 
 jobs:
   build-apk:
-    name: APK de depuración
+    name: APK autónomo
     runs-on: ubuntu-24.04
     timeout-minutes: 45
 
@@ -50,14 +50,14 @@ jobs:
       - name: Generar proyecto Android
         run: npx expo prebuild --platform android --no-install
 
-      - name: Compilar APK
+      - name: Compilar APK autónomo
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
           name: sonido-independiente-tipy-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
