@@ -1,11 +1,15 @@
 package com.tipy.audio
 
 import android.content.Context
+import android.content.Intent
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -44,6 +48,14 @@ class SonidoAudioRoutingModule : Module() {
 
     AsyncFunction("getActivePlaybackApps") {
       getActivePlaybackApps()
+    }
+
+    AsyncFunction("getBatteryOptimizationStatus") {
+      getBatteryOptimizationStatus()
+    }
+
+    AsyncFunction("requestBatteryOptimizationExemption") {
+      requestBatteryOptimizationExemption()
     }
   }
 
@@ -162,6 +174,70 @@ class SonidoAudioRoutingModule : Module() {
       "availableDevices" to available.map { deviceLabel(it) },
       "message" to "Android permite seleccionar una salida para audio de comunicación."
     )
+  }
+
+  private fun getBatteryOptimizationStatus(): Map<String, Any?> {
+    val apiLevel = Build.VERSION.SDK_INT
+    if (apiLevel < Build.VERSION_CODES.M) {
+      return mapOf(
+        "supported" to false,
+        "ignored" to true,
+        "message" to "Esta versión de Android no aplica optimización de batería por aplicación."
+      )
+    }
+    val powerManager = appContext.reactContext?.getSystemService(Context.POWER_SERVICE) as PowerManager
+    val ignored = powerManager.isIgnoringBatteryOptimizations(appContext.reactContext!!.packageName)
+    return mapOf(
+      "supported" to true,
+      "ignored" to ignored,
+      "message" to if (ignored) {
+        "Android no está optimizando la batería de Sonido independiente Tipy."
+      } else {
+        "Android todavía puede limitar la aplicación en segundo plano."
+      }
+    )
+  }
+
+  private fun requestBatteryOptimizationExemption(): Map<String, Any?> {
+    val context = appContext.reactContext ?: return mapOf(
+      "ok" to false,
+      "ignored" to false,
+      "message" to "No se pudo abrir el ajuste de batería."
+    )
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+      return mapOf(
+        "ok" to true,
+        "ignored" to true,
+        "message" to "Esta versión de Android no necesita excluir la aplicación."
+      )
+    }
+    val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+    val packageName = context.packageName
+    if (powerManager.isIgnoringBatteryOptimizations(packageName)) {
+      return mapOf(
+        "ok" to true,
+        "ignored" to true,
+        "message" to "La aplicación ya está excluida de la optimización de batería."
+      )
+    }
+    return try {
+      val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+        data = Uri.parse("package:$packageName")
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      context.startActivity(intent)
+      mapOf(
+        "ok" to true,
+        "ignored" to false,
+        "message" to "Se abrió el permiso. Confirma Permitir para que Android no limite la aplicación."
+      )
+    } catch (_: Exception) {
+      mapOf(
+        "ok" to false,
+        "ignored" to false,
+        "message" to "Android no permitió abrir la solicitud. Puedes excluir la aplicación desde Ajustes, Batería."
+      )
+    }
   }
 
   private fun getActivePlaybackApps(): List<Map<String, Any?>> {

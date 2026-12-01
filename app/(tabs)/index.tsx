@@ -3,6 +3,7 @@ import { ActivityAction, startActivityAsync } from "expo-intent-launcher";
 import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
+  AppState,
   Linking,
   Platform,
   Pressable,
@@ -20,6 +21,8 @@ import {
   ensureSpeakerRouting,
   getAudioRoutingStatus,
   getActivePlaybackApps,
+  getBatteryOptimizationStatus,
+  requestBatteryOptimizationExemption,
 } from "@/lib/audio-routing";
 import type { ActivePlaybackApp } from "@/lib/audio-routing";
 
@@ -51,6 +54,7 @@ export default function HomeScreen() {
   const [isRouting, setIsRouting] = useState(false);
   const [audioStatus, setAudioStatus] = useState("Comprobando salida de audio…");
   const [detectedPlayback, setDetectedPlayback] = useState<ActivePlaybackApp[]>([]);
+  const [batteryStatus, setBatteryStatus] = useState("Comprobando batería…");
 
   useEffect(() => {
     let mounted = true;
@@ -98,6 +102,18 @@ export default function HomeScreen() {
       }
       setAudioStatus(status.bluetoothConnected ? "Bluetooth detectado" : "Bluetooth no conectado");
     });
+  }, []);
+
+  useEffect(() => {
+    const refreshBatteryStatus = () => getBatteryOptimizationStatus().then((status) => {
+      if (status) setBatteryStatus(status.ignored ? "Protección activa" : "Android puede limitarla");
+      else setBatteryStatus("No disponible en esta vista");
+    });
+    refreshBatteryStatus();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") refreshBatteryStatus();
+    });
+    return () => subscription.remove();
   }, []);
 
   useEffect(() => {
@@ -187,6 +203,12 @@ export default function HomeScreen() {
     }
 
     Alert.alert("Ajustes del sistema", "Abre Bluetooth y sonido desde los ajustes del dispositivo.");
+  };
+
+  const protectInBackground = async () => {
+    const result = await requestBatteryOptimizationExemption();
+    setSettingsMessage(result.message);
+    if (result.ignored) setBatteryStatus("Protección activa");
   };
 
   const statusText = preferences.separationEnabled
@@ -326,6 +348,23 @@ export default function HomeScreen() {
           <Text style={styles.chevron}>›</Text>
         </Pressable>
 
+        <Pressable
+          onPress={protectInBackground}
+          accessibilityRole="button"
+          accessibilityLabel="Proteger Sonido independiente Tipy en segundo plano"
+          accessibilityHint="Solicita a Android que no aplique optimización de batería a esta aplicación"
+          style={({ pressed }) => [styles.batteryButton, pressed && styles.pressed]}
+        >
+          <View style={styles.batteryIcon}>
+            <Text style={styles.batteryIconText}>✓</Text>
+          </View>
+          <View style={styles.systemCopy}>
+            <Text style={styles.systemTitle}>Proteger funcionamiento en segundo plano</Text>
+            <Text style={styles.systemDescription}>Estado: {batteryStatus}. Pulsa para solicitar permiso.</Text>
+          </View>
+          <Text style={styles.chevron}>›</Text>
+        </Pressable>
+
         {settingsMessage ? (
           <View style={styles.messageBox} accessible accessibilityRole="alert">
             <Text style={styles.messageText}>{settingsMessage}</Text>
@@ -436,8 +475,11 @@ const styles = StyleSheet.create({
   checkboxSelected: { borderColor: "#56D6E8", backgroundColor: "#56D6E8" },
   checkmark: { color: "#08202A", fontSize: 17, fontWeight: "900", lineHeight: 20 },
   systemButton: { minHeight: 70, borderRadius: 19, borderWidth: 1, borderColor: "#2C5665", backgroundColor: "#102C39", flexDirection: "row", alignItems: "center", padding: 14, gap: 12 },
+  batteryButton: { minHeight: 70, borderRadius: 19, borderWidth: 1, borderColor: "#456044", backgroundColor: "#172D29", flexDirection: "row", alignItems: "center", padding: 14, gap: 12 },
   systemIcon: { width: 40, height: 40, borderRadius: 13, backgroundColor: "#194655", alignItems: "center", justifyContent: "center" },
   systemIconText: { color: "#56D6E8", fontSize: 23, fontWeight: "700" },
+  batteryIcon: { width: 40, height: 40, borderRadius: 13, backgroundColor: "#28503E", alignItems: "center", justifyContent: "center" },
+  batteryIconText: { color: "#9AF0B1", fontSize: 21, fontWeight: "900" },
   systemCopy: { flex: 1 },
   systemTitle: { color: "#F3FAFC", fontSize: 14, fontWeight: "800" },
   systemDescription: { color: "#8EAAB5", fontSize: 12, marginTop: 3 },

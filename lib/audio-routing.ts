@@ -7,6 +7,8 @@ type NativeAudioRouting = {
   disableSpeakerRouting(): Promise<AudioRoutingResult>;
   getStatus(): Promise<AudioRoutingStatus>;
   getActivePlaybackApps(): Promise<ActivePlaybackApp[]>;
+  getBatteryOptimizationStatus(): Promise<BatteryOptimizationStatus>;
+  requestBatteryOptimizationExemption(): Promise<BatteryOptimizationResult>;
 };
 
 export type AudioRoutingResult = {
@@ -30,6 +32,16 @@ export type ActivePlaybackApp = {
   appName: string;
   usage: number;
   usageLabel: string;
+};
+
+export type BatteryOptimizationStatus = {
+  supported: boolean;
+  ignored: boolean;
+  message: string;
+};
+
+export type BatteryOptimizationResult = BatteryOptimizationStatus & {
+  ok: boolean;
 };
 
 let nativeModule: NativeAudioRouting | null = null;
@@ -128,5 +140,37 @@ export async function getActivePlaybackApps(): Promise<ActivePlaybackApp[]> {
     return await module.getActivePlaybackApps();
   } catch {
     return [];
+  }
+}
+
+export async function getBatteryOptimizationStatus(): Promise<BatteryOptimizationStatus | null> {
+  const module = getNativeModule();
+  if (!module) return null;
+  try {
+    return await module.getBatteryOptimizationStatus();
+  } catch {
+    return null;
+  }
+}
+
+export async function requestBatteryOptimizationExemption(): Promise<BatteryOptimizationResult> {
+  const module = getNativeModule();
+  if (!module) {
+    return {
+      ok: false,
+      supported: false,
+      ignored: false,
+      message: "El módulo nativo de audio no está disponible en esta plataforma.",
+    };
+  }
+  try {
+    return await module.requestBatteryOptimizationExemption();
+  } catch {
+    return {
+      ok: false,
+      supported: true,
+      ignored: false,
+      message: "No se pudo abrir el ajuste de optimización de batería.",
+    };
   }
 }
