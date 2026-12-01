@@ -17,6 +17,7 @@ import { useColors } from "@/hooks/use-colors";
 import {
   disableSpeakerRouting,
   enableSpeakerRouting,
+  ensureSpeakerRouting,
   getAudioRoutingStatus,
   getActivePlaybackApps,
 } from "@/lib/audio-routing";
@@ -83,6 +84,13 @@ export default function HomeScreen() {
   }, [isReady, preferences]);
 
   useEffect(() => {
+    if (!isReady || !preferences.separationEnabled) return;
+    ensureSpeakerRouting().then((result) => {
+      if (result.currentDevice) setAudioStatus(result.currentDevice);
+    });
+  }, [isReady, preferences.separationEnabled]);
+
+  useEffect(() => {
     getAudioRoutingStatus().then((status) => {
       if (!status) {
         setAudioStatus("Enrutamiento nativo no disponible");
@@ -106,6 +114,14 @@ export default function HomeScreen() {
       clearInterval(timer);
     };
   }, []);
+
+  useEffect(() => {
+    if (!preferences.separationEnabled) return;
+    if (!detectedPlayback.some((app) => app.usageLabel === "comunicación")) return;
+    ensureSpeakerRouting().then((result) => {
+      if (result.ok && result.currentDevice) setAudioStatus(result.currentDevice);
+    });
+  }, [detectedPlayback, preferences.separationEnabled]);
 
   const selectedCount = preferences.preferredApps.length;
   const separationLabel = preferences.separationEnabled ? "Preparada" : "Desactivada";

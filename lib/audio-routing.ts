@@ -3,6 +3,7 @@ import { requireNativeModule } from "expo-modules-core";
 
 type NativeAudioRouting = {
   enableSpeakerRouting(): Promise<AudioRoutingResult>;
+  ensureSpeakerRouting(): Promise<AudioRoutingResult>;
   disableSpeakerRouting(): Promise<AudioRoutingResult>;
   getStatus(): Promise<AudioRoutingStatus>;
   getActivePlaybackApps(): Promise<ActivePlaybackApp[]>;
@@ -60,6 +61,28 @@ export async function enableSpeakerRouting(): Promise<AudioRoutingResult> {
     return {
       ok: false,
       message: "Android no permitió cambiar la salida de comunicación.",
+      apiLevel: 0,
+      currentDevice: null,
+    };
+  }
+}
+
+export async function ensureSpeakerRouting(): Promise<AudioRoutingResult> {
+  const module = getNativeModule();
+  if (!module) {
+    return {
+      ok: false,
+      message: "El módulo nativo de audio no está disponible en esta plataforma.",
+      apiLevel: 0,
+      currentDevice: null,
+    };
+  }
+  try {
+    return await module.ensureSpeakerRouting();
+  } catch {
+    return {
+      ok: false,
+      message: "Android no pudo volver a fijar el altavoz de comunicación.",
       apiLevel: 0,
       currentDevice: null,
     };

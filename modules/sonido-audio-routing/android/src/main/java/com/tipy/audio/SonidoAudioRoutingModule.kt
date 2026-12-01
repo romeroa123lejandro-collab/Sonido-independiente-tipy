@@ -4,10 +4,22 @@ import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 class SonidoAudioRoutingModule : Module() {
+  private val routingHandler = Handler(Looper.getMainLooper())
+  private var enforcementRunning = false
+  private val enforcementRunnable = object : Runnable {
+    override fun run() {
+      if (!enforcementRunning) return
+      applySpeakerRouting()
+      routingHandler.postDelayed(this, 3000L)
+    }
+  }
+
   private val audioManager: AudioManager
     get() = appContext.reactContext?.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
@@ -16,6 +28,10 @@ class SonidoAudioRoutingModule : Module() {
 
     AsyncFunction("enableSpeakerRouting") {
       enableSpeakerRouting()
+    }
+
+    AsyncFunction("ensureSpeakerRouting") {
+      ensureSpeakerRouting()
     }
 
     AsyncFunction("disableSpeakerRouting") {
@@ -32,6 +48,30 @@ class SonidoAudioRoutingModule : Module() {
   }
 
   private fun enableSpeakerRouting(): Map<String, Any?> {
+    val response = applySpeakerRouting()
+    startEnforcement()
+    return response
+  }
+
+  private fun ensureSpeakerRouting(): Map<String, Any?> {
+    val response = applySpeakerRouting()
+    startEnforcement()
+    return response
+  }
+
+  private fun startEnforcement() {
+    if (enforcementRunning) return
+    enforcementRunning = true
+    routingHandler.removeCallbacks(enforcementRunnable)
+    routingHandler.post(enforcementRunnable)
+  }
+
+  private fun stopEnforcement() {
+    enforcementRunning = false
+    routingHandler.removeCallbacks(enforcementRunnable)
+  }
+
+  private fun applySpeakerRouting(): Map<String, Any?> {
     val apiLevel = Build.VERSION.SDK_INT
     if (apiLevel >= Build.VERSION_CODES.S) {
       val speaker = audioManager.availableCommunicationDevices.firstOrNull {
@@ -44,11 +84,11 @@ class SonidoAudioRoutingModule : Module() {
       val current = audioManager.communicationDevice
       val confirmed = current?.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
       return result(
-        accepted && confirmed,
+        accepted,
         if (accepted && confirmed) {
           "Voz de comunicación enviada al altavoz del teléfono. El multimedia conserva su ruta del sistema."
         } else if (accepted) {
-          "Android aceptó la solicitud, pero todavía no confirmó el altavoz."
+          "Android aceptó el altavoz; se seguirá comprobando hasta confirmarlo."
         } else {
           "Android rechazó el cambio de salida de comunicación."
         },
@@ -73,6 +113,7 @@ class SonidoAudioRoutingModule : Module() {
   }
 
   private fun disableSpeakerRouting(): Map<String, Any?> {
+    stopEnforcement()
     val apiLevel = Build.VERSION.SDK_INT
     if (apiLevel >= Build.VERSION_CODES.S) {
       audioManager.clearCommunicationDevice()
