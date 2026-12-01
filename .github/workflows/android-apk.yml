@@ -36,6 +36,9 @@ jobs:
       - name: Instalar dependencias JavaScript
         run: pnpm install --frozen-lockfile
 
+      - name: Preparar plugin Gradle de React Native
+        run: sed -i '/foojay-resolver-convention/d' node_modules/@react-native/gradle-plugin/settings.gradle.kts
+
       - name: Configurar Java
         uses: actions/setup-java@v4
         with:
