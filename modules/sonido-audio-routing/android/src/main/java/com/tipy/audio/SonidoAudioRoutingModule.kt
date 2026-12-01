@@ -25,6 +25,10 @@ class SonidoAudioRoutingModule : Module() {
     AsyncFunction("getStatus") {
       getStatus()
     }
+
+    AsyncFunction("getActivePlaybackApps") {
+      getActivePlaybackApps()
+    }
   }
 
   private fun enableSpeakerRouting(): Map<String, Any?> {
@@ -117,6 +121,43 @@ class SonidoAudioRoutingModule : Module() {
       "availableDevices" to available.map { deviceLabel(it) },
       "message" to "Android permite seleccionar una salida para audio de comunicación."
     )
+  }
+
+  private fun getActivePlaybackApps(): List<Map<String, Any?>> {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return emptyList()
+
+    val targets = setOf("com.whatsapp", "org.telegram.messenger", "org.thunderdog.challegram")
+    val packageManager = appContext.reactContext?.packageManager ?: return emptyList()
+    val result = linkedMapOf<String, Map<String, Any?>>()
+
+    audioManager.activePlaybackConfigurations.forEach { configuration ->
+      if (!configuration.isActive) return@forEach
+      val packageNames = packageManager.getPackagesForUid(configuration.clientUid).orEmpty()
+      val matchedPackage = packageNames.firstOrNull { it in targets } ?: return@forEach
+      val usage = configuration.audioAttributes.usage
+      val appName = try {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(matchedPackage, 0)).toString()
+      } catch (_: Exception) {
+        if (matchedPackage == "com.whatsapp") "WhatsApp" else "Telegram"
+      }
+      result[matchedPackage] = mapOf(
+        "packageName" to matchedPackage,
+        "appName" to appName,
+        "usage" to usage,
+        "usageLabel" to usageLabel(usage)
+      )
+    }
+    return result.values.toList()
+  }
+
+  private fun usageLabel(usage: Int): String {
+    return when (usage) {
+      android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION -> "comunicación"
+      android.media.AudioAttributes.USAGE_NOTIFICATION -> "notificación"
+      android.media.AudioAttributes.USAGE_MEDIA -> "multimedia"
+      android.media.AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY -> "accesibilidad"
+      else -> "otro tipo de audio"
+    }
   }
 
   private fun result(

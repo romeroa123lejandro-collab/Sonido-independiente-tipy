@@ -18,7 +18,9 @@ import {
   disableSpeakerRouting,
   enableSpeakerRouting,
   getAudioRoutingStatus,
+  getActivePlaybackApps,
 } from "@/lib/audio-routing";
+import type { ActivePlaybackApp } from "@/lib/audio-routing";
 
 const STORAGE_KEY = "sonido_tipy_preferences";
 
@@ -47,6 +49,7 @@ export default function HomeScreen() {
   const [settingsMessage, setSettingsMessage] = useState("");
   const [isRouting, setIsRouting] = useState(false);
   const [audioStatus, setAudioStatus] = useState("Comprobando salida de audio…");
+  const [detectedPlayback, setDetectedPlayback] = useState<ActivePlaybackApp[]>([]);
 
   useEffect(() => {
     let mounted = true;
@@ -87,6 +90,21 @@ export default function HomeScreen() {
       }
       setAudioStatus(status.bluetoothConnected ? "Bluetooth detectado" : "Bluetooth no conectado");
     });
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    const readPlayback = () => {
+      getActivePlaybackApps().then((apps) => {
+        if (mounted) setDetectedPlayback(apps);
+      });
+    };
+    readPlayback();
+    const timer = setInterval(readPlayback, 1500);
+    return () => {
+      mounted = false;
+      clearInterval(timer);
+    };
   }, []);
 
   const selectedCount = preferences.preferredApps.length;
@@ -211,6 +229,30 @@ export default function HomeScreen() {
         <View style={styles.statusRow}>
           <StatusCard label="Bluetooth" value={audioStatus} detail="Estado leído desde Android" color={colors.warning} />
           <StatusCard label="Salida" value={preferences.separationEnabled ? "Altavoz" : "Sistema"} detail="Canal de comunicación" color={colors.tint} />
+        </View>
+
+        <View
+          style={styles.detectorCard}
+          accessible
+          accessibilityLabel={
+            detectedPlayback.length === 0
+              ? "Detector experimental. No se detecta audio activo de WhatsApp ni Telegram."
+              : `Detector experimental. Audio activo en ${detectedPlayback.map((app) => `${app.appName}, uso ${app.usageLabel}`).join("; ")}.`
+          }
+        >
+          <Text style={styles.detectorTitle}>DETECTOR EXPERIMENTAL</Text>
+          <Text style={styles.detectorDescription}>Solo observa audio activo de WhatsApp y Telegram.</Text>
+          {detectedPlayback.length === 0 ? (
+            <Text style={styles.detectorEmpty}>No se detecta audio activo.</Text>
+          ) : (
+            detectedPlayback.map((app) => (
+              <View key={app.packageName} style={styles.detectorRow} accessible accessibilityLabel={`${app.appName}. Audio activo. Uso ${app.usageLabel}.`}>
+                <Text style={styles.detectorApp}>{app.appName}</Text>
+                <Text style={styles.detectorUsage}>{app.usageLabel}</Text>
+              </View>
+            ))
+          )}
+          <Text style={styles.detectorNote}>Detectar una aplicación no permite redirigir solamente su audio. Una nota de voz puede aparecer como multimedia.</Text>
         </View>
 
         <View style={styles.sectionHeader}>
@@ -351,6 +393,14 @@ const styles = StyleSheet.create({
   statusLabel: { color: "#8EAAB5", fontSize: 11, fontWeight: "700", marginBottom: 8 },
   statusValue: { color: "#F3FAFC", fontSize: 18, fontWeight: "800" },
   statusDetail: { color: "#78909B", fontSize: 11, lineHeight: 16, marginTop: 4 },
+  detectorCard: { backgroundColor: "#102C39", borderRadius: 18, padding: 16, borderWidth: 1, borderColor: "#2C5665" },
+  detectorTitle: { color: "#56D6E8", fontSize: 11, fontWeight: "800", letterSpacing: 1.15 },
+  detectorDescription: { color: "#B8CBD1", fontSize: 13, lineHeight: 19, marginTop: 6 },
+  detectorEmpty: { color: "#F3FAFC", fontSize: 14, fontWeight: "700", marginTop: 12 },
+  detectorRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: "#2C5665" },
+  detectorApp: { color: "#F3FAFC", fontSize: 15, fontWeight: "800" },
+  detectorUsage: { color: "#7FDCEA", fontSize: 13, fontWeight: "700" },
+  detectorNote: { color: "#8EAAB5", fontSize: 11, lineHeight: 16, marginTop: 12 },
   sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 4 },
   sectionTitle: { color: "#F3FAFC", fontSize: 21, fontWeight: "800", marginTop: 5 },
   countBadge: { backgroundColor: "#153747", minWidth: 34, height: 34, borderRadius: 12, alignItems: "center", justifyContent: "center" },

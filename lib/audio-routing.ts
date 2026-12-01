@@ -5,6 +5,7 @@ type NativeAudioRouting = {
   enableSpeakerRouting(): Promise<AudioRoutingResult>;
   disableSpeakerRouting(): Promise<AudioRoutingResult>;
   getStatus(): Promise<AudioRoutingStatus>;
+  getActivePlaybackApps(): Promise<ActivePlaybackApp[]>;
 };
 
 export type AudioRoutingResult = {
@@ -21,6 +22,13 @@ export type AudioRoutingStatus = {
   currentDevice: string | null;
   availableDevices: string[];
   message: string;
+};
+
+export type ActivePlaybackApp = {
+  packageName: string;
+  appName: string;
+  usage: number;
+  usageLabel: string;
 };
 
 let nativeModule: NativeAudioRouting | null = null;
@@ -87,5 +95,15 @@ export async function getAudioRoutingStatus(): Promise<AudioRoutingStatus | null
     return await module.getStatus();
   } catch {
     return null;
+  }
+}
+
+export async function getActivePlaybackApps(): Promise<ActivePlaybackApp[]> {
+  const module = getNativeModule();
+  if (!module) return [];
+  try {
+    return await module.getActivePlaybackApps();
+  } catch {
+    return [];
   }
 }
