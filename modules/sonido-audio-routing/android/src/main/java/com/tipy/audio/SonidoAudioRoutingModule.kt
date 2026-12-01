@@ -131,8 +131,14 @@ class SonidoAudioRoutingModule : Module() {
     val result = linkedMapOf<String, Map<String, Any?>>()
 
     audioManager.activePlaybackConfigurations.forEach { configuration ->
-      if (!configuration.isActive) return@forEach
-      val packageNames = packageManager.getPackagesForUid(configuration.clientUid).orEmpty()
+      val playerState = runCatching {
+        configuration.javaClass.getMethod("getPlayerState").invoke(configuration) as Int
+      }.getOrNull()
+      if (playerState != null && playerState != 2) return@forEach
+      val clientUid = runCatching {
+        configuration.javaClass.getMethod("getClientUid").invoke(configuration) as Int
+      }.getOrNull() ?: return@forEach
+      val packageNames = packageManager.getPackagesForUid(clientUid).orEmpty()
       val matchedPackage = packageNames.firstOrNull { it in targets } ?: return@forEach
       val usage = configuration.audioAttributes.usage
       val appName = try {
