@@ -5,6 +5,7 @@ import {
   Alert,
   AppState,
   Linking,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -55,6 +56,7 @@ export default function HomeScreen() {
   const [audioStatus, setAudioStatus] = useState("Comprobando salida de audio…");
   const [detectedPlayback, setDetectedPlayback] = useState<ActivePlaybackApp[]>([]);
   const [batteryStatus, setBatteryStatus] = useState("Comprobando batería…");
+  const [isAboutVisible, setIsAboutVisible] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -365,6 +367,23 @@ export default function HomeScreen() {
           <Text style={styles.chevron}>›</Text>
         </Pressable>
 
+        <Pressable
+          onPress={() => setIsAboutVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Información de la aplicación"
+          accessibilityHint="Abre la información, bienvenida y responsables del proyecto"
+          style={({ pressed }) => [styles.aboutButton, pressed && styles.pressed]}
+        >
+          <View style={styles.aboutIcon}>
+            <Text style={styles.aboutIconText}>i</Text>
+          </View>
+          <View style={styles.systemCopy}>
+            <Text style={styles.systemTitle}>Información de la aplicación</Text>
+            <Text style={styles.systemDescription}>Bienvenida, propósito y responsables del proyecto</Text>
+          </View>
+          <Text style={styles.chevron}>›</Text>
+        </Pressable>
+
         {settingsMessage ? (
           <View style={styles.messageBox} accessible accessibilityRole="alert">
             <Text style={styles.messageText}>{settingsMessage}</Text>
@@ -385,6 +404,50 @@ export default function HomeScreen() {
 
         <Text style={styles.footer}>Sonido independiente Tipy · configuración local</Text>
       </ScrollView>
+
+      <Modal
+        visible={isAboutVisible}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setIsAboutVisible(false)}
+      >
+        <View style={styles.aboutModal} accessible accessibilityLabel="Información de Sonido independiente Tipy">
+          <ScrollView contentContainerStyle={styles.aboutContent}>
+            <Text style={styles.aboutEyebrow}>SONIDO INDEPENDIENTE TIPY</Text>
+            <Text style={styles.aboutTitle}>Bienvenidos a la aplicación</Text>
+            <Text style={styles.aboutText}>
+              Gracias por utilizar Sonido independiente Tipy. Esta aplicación fue creada para ayudar a mantener el audio multimedia por Bluetooth y dirigir la voz de comunicación, como la del lector de pantalla Jieshuo, hacia el altavoz del teléfono cuando Android lo permite.
+            </Text>
+
+            <Text style={styles.aboutHeading}>¿Qué hace la aplicación?</Text>
+            <Text style={styles.aboutText}>
+              Permite activar una separación experimental de audio, consultar el estado de Bluetooth y solicitar a Android que no limite la aplicación por la optimización de batería. También observa audio activo de WhatsApp y Telegram para intentar reaplicar el altavoz cuando Android lo identifica como comunicación.
+            </Text>
+
+            <Text style={styles.aboutHeading}>Responsables del proyecto</Text>
+            <Text style={styles.aboutText}>
+              Responsable del proyecto: Alejandro Romero.
+              {'\n'}Proyecto y comunidad: Tecnología Inclusiva PY.
+              {'\n'}Desarrollo y mantenimiento: equipo de Sonido independiente Tipy.
+            </Text>
+
+            <Text style={styles.aboutHeading}>Importante</Text>
+            <Text style={styles.aboutText}>
+              El resultado depende de Android y de MagicOS. WhatsApp o Telegram pueden aparecer como multimedia y, en ese caso, Android no permite mover solamente su audio sin afectar otras aplicaciones. La detección experimental no garantiza identificar una nota de voz concreta.
+            </Text>
+
+            <Text style={styles.aboutVersion}>Versión universal · Android 7.0 o superior · ARM32 y ARM64</Text>
+            <Pressable
+              onPress={() => setIsAboutVisible(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Cerrar información de la aplicación"
+              style={({ pressed }) => [styles.aboutClose, pressed && styles.pressed]}
+            >
+              <Text style={styles.aboutCloseText}>Cerrar</Text>
+            </Pressable>
+          </ScrollView>
+        </View>
+      </Modal>
     </ScreenContainer>
   );
 }
@@ -480,6 +543,18 @@ const styles = StyleSheet.create({
   systemIconText: { color: "#56D6E8", fontSize: 23, fontWeight: "700" },
   batteryIcon: { width: 40, height: 40, borderRadius: 13, backgroundColor: "#28503E", alignItems: "center", justifyContent: "center" },
   batteryIconText: { color: "#9AF0B1", fontSize: 21, fontWeight: "900" },
+  aboutButton: { minHeight: 70, borderRadius: 19, borderWidth: 1, borderColor: "#3A4D70", backgroundColor: "#17243A", flexDirection: "row", alignItems: "center", padding: 14, gap: 12 },
+  aboutIcon: { width: 40, height: 40, borderRadius: 13, backgroundColor: "#2B4771", alignItems: "center", justifyContent: "center" },
+  aboutIconText: { color: "#B9D4FF", fontSize: 23, fontWeight: "900" },
+  aboutModal: { flex: 1, backgroundColor: "#08141D" },
+  aboutContent: { padding: 24, paddingTop: 32, paddingBottom: 40, gap: 12 },
+  aboutEyebrow: { color: "#56D6E8", fontSize: 12, fontWeight: "800", letterSpacing: 1.2 },
+  aboutTitle: { color: "#F3FAFC", fontSize: 28, fontWeight: "800", lineHeight: 35, marginBottom: 4 },
+  aboutHeading: { color: "#7FDCEA", fontSize: 17, fontWeight: "800", marginTop: 14 },
+  aboutText: { color: "#C0D0D6", fontSize: 15, lineHeight: 23 },
+  aboutVersion: { color: "#8EAAB5", fontSize: 12, lineHeight: 18, marginTop: 12 },
+  aboutClose: { minHeight: 54, borderRadius: 16, backgroundColor: "#56D6E8", alignItems: "center", justifyContent: "center", marginTop: 10 },
+  aboutCloseText: { color: "#08202A", fontSize: 16, fontWeight: "800" },
   systemCopy: { flex: 1 },
   systemTitle: { color: "#F3FAFC", fontSize: 14, fontWeight: "800" },
   systemDescription: { color: "#8EAAB5", fontSize: 12, marginTop: 3 },
