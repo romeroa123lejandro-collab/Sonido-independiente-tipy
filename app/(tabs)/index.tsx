@@ -416,27 +416,26 @@ export default function HomeScreen() {
             <Text style={styles.aboutEyebrow}>SONIDO INDEPENDIENTE TIPY</Text>
             <Text style={styles.aboutTitle}>Bienvenidos a la aplicación</Text>
             <Text style={styles.aboutText}>
-              Gracias por utilizar Sonido independiente Tipy. Esta aplicación fue creada para ayudar a mantener el audio multimedia por Bluetooth y dirigir la voz de comunicación, como la del lector de pantalla Jieshuo, hacia el altavoz del teléfono cuando Android lo permite.
+              La aplicación intenta separar el audio del teléfono de una manera sencilla y accesible.
             </Text>
 
             <Text style={styles.aboutHeading}>¿Qué hace la aplicación?</Text>
             <Text style={styles.aboutText}>
-              Permite activar una separación experimental de audio, consultar el estado de Bluetooth y solicitar a Android que no limite la aplicación por la optimización de batería. También observa audio activo de WhatsApp y Telegram para intentar reaplicar el altavoz cuando Android lo identifica como comunicación.
+              La voz del lector de pantalla suena por el altavoz del teléfono. La música, los vídeos y otros sonidos multimedia se reproducen por Bluetooth.
             </Text>
 
-            <Text style={styles.aboutHeading}>Responsables del proyecto</Text>
+            <Text style={styles.aboutHeading}>Límite de Android</Text>
             <Text style={styles.aboutText}>
-              Responsable del proyecto: Alejandro Romero.
-              {'\n'}Proyecto y comunidad: Tecnología Inclusiva PY.
-              {'\n'}Desarrollo y mantenimiento: equipo de Sonido independiente Tipy.
+              Android no siempre permite elegir una salida diferente para cada aplicación. Por eso, la separación depende del tipo de audio que el sistema reconoce y puede variar según el teléfono y su versión de Android. WhatsApp y Telegram pueden identificarse como multimedia y reproducirse por Bluetooth junto con la música.
             </Text>
 
-            <Text style={styles.aboutHeading}>Importante</Text>
+            <Text style={styles.aboutHeading}>Desarrollado por el grupo Tipy</Text>
             <Text style={styles.aboutText}>
-              El resultado depende de Android y de MagicOS. WhatsApp o Telegram pueden aparecer como multimedia y, en ese caso, Android no permite mover solamente su audio sin afectar otras aplicaciones. La detección experimental no garantiza identificar una nota de voz concreta.
+              Sara González, Miguel Benítez, Néstor Ayala, Samuel López y Alejandro Romero.
+              {'\n\n'}Gracias por utilizar y ayudar a mejorar Sonido independiente Tipy.
             </Text>
 
-            <Text style={styles.aboutVersion}>Versión universal · Android 7.0 o superior · ARM32 y ARM64</Text>
+            <Text style={styles.aboutVersion}>Versión 1.0.0</Text>
             <Pressable
               onPress={() => setIsAboutVisible(false)}
               accessibilityRole="button"
